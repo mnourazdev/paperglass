@@ -1,0 +1,8 @@
+{
+  "appId": "com.mnourazdev.paperglass",
+  "appName": "Paperglass",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

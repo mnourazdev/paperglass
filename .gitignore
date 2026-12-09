@@ -1,5 +1,9 @@
 # Dependencies
 node_modules/
+__pycache__/
+*.py[cod]
+www/
+dist/
 
 # Wrangler / Cloudflare Pages
 .wrangler/

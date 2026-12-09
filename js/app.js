@@ -36,6 +36,7 @@ const LOOK_RANGES = {
   contrast: [-50, 50],
   cleanup: [0, 100],
 };
+const PREVIEW_DRAG_MAX = 640;
 
 function readRememberedLook() {
   let saved = null;
@@ -164,7 +165,8 @@ const state = {
   dragCorner: null,
   cornerBackup: null,
   saveTimer: null,
-  previewTimer: null,
+  previewFrame: null,
+  previewInteractive: false,
   previewToken: 0,
   exportFormat: "pdf",
   imageFormat: "jpeg",
@@ -172,6 +174,8 @@ const state = {
   restoreFocus: null,
   confirmCallback: null,
   cameraStream: null,
+  comparingOriginal: false,
+  activeModal: null,
   dirty: false,
   restoring: false,
   saveWarned: false,
@@ -231,6 +235,7 @@ window.addEventListener("appinstalled", () => {
 /* ------------------------------------------------------------------ */
 
 async function init() {
+  const launchScreen = document.querySelector("#launchScreen");
   initI18n();
   refs = {
     topbarMeta: $("#topbarMeta"),
@@ -241,6 +246,12 @@ async function init() {
     themeToggle: $("#themeToggle"),
     headerAdd: $("#headerAdd"),
     exportBtn: $("#exportBtn"),
+    mobileMoreBtn: $("#mobileMoreBtn"),
+    mobileMoreMenu: $("#mobileMoreMenu"),
+    mobileMoreLang: $("#mobileMoreLang"),
+    mobileMoreLangLabel: $("#mobileMoreLangLabel"),
+    mobileMoreTheme: $("#mobileMoreTheme"),
+    mobileMoreExport: $("#mobileMoreExport"),
     workspace: $("#workspace"),
     sidebar: $("#sidebar"),
     sidebarToggle: $("#sidebarToggle"),
@@ -258,6 +269,11 @@ async function init() {
     mobileAdd: $("#mobileAdd"),
     mobileSelect: $("#mobileSelect"),
     mobileClear: $("#mobileClear"),
+    mobileEditorBar: $("#mobileEditorBar"),
+    mobileCropBtn: $("#mobileCropBtn"),
+    mobileFiltersBtn: $("#mobileFiltersBtn"),
+    mobilePagesBtn: $("#mobilePagesBtn"),
+    mobileExportBtn: $("#mobileExportBtn"),
     pageCount: $("#pageCount"),
     saveState: $("#saveState"),
     saveStateText: $("#saveStateText"),
@@ -283,10 +299,13 @@ async function init() {
     canvasSlot: $("#canvasSlot"),
     paperHolder: $("#paperHolder"),
     previewCanvas: $("#previewCanvas"),
+    previewTransitionCanvas: $("#previewTransitionCanvas"),
     cropSvg: $("#cropSvg"),
     cropDim: $("#cropDim"),
     cropPoly: $("#cropPoly"),
     cropHandles: $("#cropHandles"),
+    cropLoupe: $("#cropLoupe"),
+    loupeCanvas: $("#loupeCanvas"),
     renderVeil: $("#renderVeil"),
     stageHint: $("#stageHint"),
     cropActions: $("#cropActions"),
@@ -370,6 +389,22 @@ async function init() {
     updateCropOverlay();
   });
   observer.observe(refs.canvasSlot);
+
+  window.addEventListener("online", () => toast(t("status.online")));
+  window.addEventListener("offline", () =>
+    toast(t("status.offline"), { type: "error", duration: 8000 })
+  );
+  if (!navigator.onLine) {
+    toast(t("status.offline"), { type: "error", duration: 8000 });
+  }
+
+  dismissLaunchScreen(launchScreen);
+}
+
+function dismissLaunchScreen(screen) {
+  if (!screen) return;
+  screen.classList.add("is-leaving");
+  window.setTimeout(() => screen.remove(), 600);
 }
 
 function openSidebar() {
@@ -424,6 +459,10 @@ function updateThemeMeta(theme) {
   const dark = theme === "dark";
   refs.themeToggle.title = t(dark ? "theme.toLightTitle" : "theme.toDarkTitle");
   refs.themeToggle.setAttribute("aria-label", t(dark ? "theme.toLight" : "theme.toDark"));
+  if (refs.mobileMoreTheme) {
+    refs.mobileMoreTheme.title = t(dark ? "theme.toLightTitle" : "theme.toDarkTitle");
+    refs.mobileMoreTheme.setAttribute("aria-label", t(dark ? "theme.toLight" : "theme.toDark"));
+  }
 }
 
 function updateLocaleButton() {
@@ -431,6 +470,7 @@ function updateLocaleButton() {
   refs.langToggle.setAttribute("aria-label", t("lang.switchTo"));
   refs.langToggle.title = t("lang.switchTo");
   if (refs.langLabel) refs.langLabel.textContent = t("lang.other");
+  if (refs.mobileMoreLangLabel) refs.mobileMoreLangLabel.textContent = t("lang.other");
 }
 
 function toggleLocale() {
@@ -446,6 +486,47 @@ function toggleTheme() {
     /* private mode */
   }
   updateThemeMeta(next);
+}
+
+function toggleMobileMoreMenu() {
+  if (!refs.mobileMoreMenu || !refs.mobileMoreBtn) return;
+  const isOpen = !refs.mobileMoreMenu.hidden;
+  if (isOpen) closeMobileMoreMenu();
+  else openMobileMoreMenu();
+}
+
+function openMobileMoreMenu() {
+  if (!refs.mobileMoreMenu || !refs.mobileMoreBtn) return;
+  refs.mobileMoreMenu.hidden = false;
+  refs.mobileMoreBtn.setAttribute("aria-expanded", "true");
+  document.addEventListener("click", onMobileMoreOutside);
+  document.addEventListener("keydown", onMobileMoreKey);
+}
+
+function closeMobileMoreMenu() {
+  if (!refs.mobileMoreMenu || !refs.mobileMoreBtn) return;
+  refs.mobileMoreMenu.hidden = true;
+  refs.mobileMoreBtn.setAttribute("aria-expanded", "false");
+  document.removeEventListener("click", onMobileMoreOutside);
+  document.removeEventListener("keydown", onMobileMoreKey);
+}
+
+function onMobileMoreOutside(event) {
+  if (!refs.mobileMoreMenu || !refs.mobileMoreBtn) return;
+  if (
+    refs.mobileMoreMenu.contains(event.target) ||
+    refs.mobileMoreBtn.contains(event.target)
+  ) {
+    return;
+  }
+  closeMobileMoreMenu();
+}
+
+function onMobileMoreKey(event) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeMobileMoreMenu();
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -475,6 +556,7 @@ function renderAll() {
   refs.emptyState.hidden = !showHome;
   refs.editor.hidden = !hasPages || state.homeView;
   refs.exportBtn.disabled = !hasPages || state.homeView;
+  if (refs.mobileMoreExport) refs.mobileMoreExport.disabled = refs.exportBtn.disabled;
   refs.mobileTools.hidden = state.selectionMode;
   syncSidebarToggle();
   updateSelectionUI();
@@ -526,8 +608,12 @@ function renderPageList() {
         }" draggable="${selecting ? "false" : "true"}" data-id="${page.id}" tabindex="0" ${
           selecting ? `role="checkbox" aria-checked="${selected}"` : ""
         } ${active ? 'aria-current="true"' : ""}>
-          <div class="thumb-wrap">
-            <img src="${page.thumb || ""}" alt="" draggable="false" />
+          <div class="thumb-wrap${page.thumb ? " is-loaded" : ""}">
+            <img src="${page.thumb || ""}" alt="" draggable="false" ${page.thumb ? "" : "hidden"} />
+            ${page.thumb ? "" : '<span class="thumb-placeholder" aria-hidden="true"></span>'}
+            <span class="thumb-error" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>
+            </span>
             <span class="page-index">${pad2(index + 1)}</span>
             <span class="select-check" aria-hidden="true">
               <svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>
@@ -572,10 +658,31 @@ function renderPageList() {
     })
     .join("");
 
+  $$(".thumb-wrap img", refs.pageList).forEach(bindThumbEvents);
+
   if (!state.selectionMode) {
     const activeCard = refs.pageList.querySelector(".page-card.is-active");
     if (activeCard) activeCard.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
+}
+
+function bindThumbEvents(img) {
+  const wrap = img.closest(".thumb-wrap");
+  if (!wrap) return;
+  const onLoad = () => {
+    wrap.classList.add("is-loaded");
+    wrap.classList.remove("is-error");
+    img.hidden = false;
+  };
+  const onError = () => {
+    wrap.classList.remove("is-loaded");
+    wrap.classList.add("is-error");
+    img.hidden = true;
+  };
+  img.addEventListener("load", onLoad, { once: true });
+  img.addEventListener("error", onError, { once: true });
+  if (img.complete && img.naturalWidth) onLoad();
+  else if (img.complete && !img.naturalWidth && img.src) onError();
 }
 
 function updateSelectionUI() {
@@ -754,6 +861,19 @@ function deletePage(id) {
   });
 }
 
+function deleteActivePage() {
+  const page = activePage();
+  if (page) deletePage(page.id);
+}
+
+function triggerPrimaryAdd() {
+  if (window.paperglassNative?.isNative || window.matchMedia("(pointer: coarse)").matches) {
+    openCamera();
+  } else {
+    refs.fileInput.click();
+  }
+}
+
 function updateEditorMeta(page) {
   if (!page) return;
   const index = state.pages.findIndex((item) => item.id === page.id);
@@ -768,8 +888,14 @@ function updateActiveCard() {
   if (!page) return;
   const card = refs.pageList.querySelector(`.page-card[data-id="${page.id}"]`);
   if (!card) return;
+  const wrap = card.querySelector(".thumb-wrap");
   const image = card.querySelector(".thumb-wrap img");
-  if (image && page.thumb) image.src = page.thumb;
+  if (image && page.thumb && image.src !== page.thumb) {
+    wrap.classList.remove("is-loaded", "is-error");
+    image.hidden = false;
+    image.src = page.thumb;
+    bindThumbEvents(image);
+  }
   const meta = card.querySelector(".page-meta");
   if (meta) meta.textContent = metaFor(page);
   updateEditorMeta(page);
@@ -779,7 +905,11 @@ function updateActiveCard() {
 /* Preview                                                            */
 /* ------------------------------------------------------------------ */
 
-function renderPreview() {
+function renderPreview({
+  smooth = false,
+  maxSize = PREVIEW_MAX,
+  updateThumbnail = true,
+} = {}) {
   const page = activePage();
   if (!page) return;
   const token = ++state.previewToken;
@@ -794,7 +924,7 @@ function renderPreview() {
 
   let rendered;
   try {
-    rendered = renderScan(page.bitmap, page, PREVIEW_MAX);
+    rendered = renderScan(page.bitmap, page, maxSize);
   } catch (error) {
     console.error("Paperglass: render failed", error);
     toast(t("toast.renderFailed"), { type: "error" });
@@ -802,20 +932,99 @@ function renderPreview() {
   }
   if (token !== state.previewToken) return;
 
-  paintPreview(rendered);
-  page.thumb = makeThumbnail(rendered, 132);
-  updateActiveCard();
-  fitCanvas();
+  paintPreview(rendered, { smooth });
+  if (updateThumbnail) {
+    page.thumb = makeThumbnail(rendered, 132);
+    updateActiveCard();
+  }
 }
 
-function paintPreview(source) {
+function paintPreview(source, { smooth = false } = {}) {
   const canvas = refs.previewCanvas;
+  const transitionCanvas = refs.previewTransitionCanvas;
+  const canFade = Boolean(
+    smooth &&
+      transitionCanvas &&
+      canvas.width &&
+      canvas.height &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+
+  if (transitionCanvas) {
+    transitionCanvas.getAnimations().forEach((animation) => animation.cancel());
+    transitionCanvas.hidden = true;
+    transitionCanvas.style.removeProperty("opacity");
+
+    if (canFade) {
+      const scale = Math.min(1, 960 / Math.max(canvas.width, canvas.height));
+      transitionCanvas.width = Math.max(1, Math.round(canvas.width * scale));
+      transitionCanvas.height = Math.max(1, Math.round(canvas.height * scale));
+      const previousContext = transitionCanvas.getContext("2d");
+      previousContext.clearRect(0, 0, transitionCanvas.width, transitionCanvas.height);
+      previousContext.drawImage(
+        canvas,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+        0,
+        0,
+        transitionCanvas.width,
+        transitionCanvas.height
+      );
+      transitionCanvas.hidden = false;
+      transitionCanvas.style.opacity = "1";
+    }
+  }
+
   canvas.width = source.width;
   canvas.height = source.height;
   const ctx = canvas.getContext("2d");
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(source, 0, 0);
   fitCanvas();
+
+  if (canFade) {
+    const easing =
+      getComputedStyle(document.documentElement).getPropertyValue("--ease").trim() ||
+      "ease-out";
+    const fade = transitionCanvas.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 220,
+      easing,
+    });
+    fade.onfinish = () => {
+      transitionCanvas.hidden = true;
+      transitionCanvas.style.removeProperty("opacity");
+    };
+  }
+}
+
+function renderOriginalCompare() {
+  const page = activePage();
+  if (!page) return;
+  try {
+    const rotated = renderRotated(page.bitmap, page.rotation || 0, PREVIEW_MAX);
+    const warped = warpToRect(rotated, page.corners, PREVIEW_MAX);
+    paintPreview(warped);
+  } catch (error) {
+    console.error("Paperglass: compare render failed", error);
+  }
+}
+
+function startCompare(event) {
+  if (state.cropMode) return;
+  if (event.target.closest(".crop-handle") || event.target.closest(".crop-loupe")) return;
+  if (event.button !== 0) return;
+  state.comparingOriginal = true;
+  refs.paperHolder.classList.add("is-comparing");
+  renderOriginalCompare();
+}
+
+function endCompare() {
+  if (!state.comparingOriginal) return;
+  state.comparingOriginal = false;
+  refs.paperHolder.classList.remove("is-comparing");
+  renderPreview();
 }
 
 function fitCanvas() {
@@ -833,12 +1042,25 @@ function fitCanvas() {
   refs.paperHolder.style.height = `${height}px`;
 }
 
-function schedulePreview() {
-  clearTimeout(state.previewTimer);
-  state.previewTimer = setTimeout(() => {
-    renderPreview();
-    updateActiveCard();
-  }, 100);
+function schedulePreview({ interactive = false } = {}) {
+  state.previewInteractive = interactive;
+  if (state.previewFrame !== null) return;
+  state.previewFrame = requestAnimationFrame(() => {
+    const isInteractive = state.previewInteractive;
+    state.previewFrame = null;
+    state.previewInteractive = false;
+    const interactiveMax = Math.min(
+      PREVIEW_MAX,
+      Math.max(
+        PREVIEW_DRAG_MAX,
+        Math.round(window.innerWidth * Math.min(window.devicePixelRatio || 1, 1.5))
+      )
+    );
+    renderPreview({
+      maxSize: isInteractive ? interactiveMax : PREVIEW_MAX,
+      updateThumbnail: !isInteractive,
+    });
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1191,6 +1413,8 @@ function toast(message, options = {}) {
 
   const element = document.createElement("div");
   element.className = `toast${type === "error" ? " is-error" : ""}`;
+  element.setAttribute("role", type === "error" ? "alert" : "status");
+  element.setAttribute("aria-live", type === "error" ? "assertive" : "polite");
   element.innerHTML = `
     <span class="toast-icon"><svg class="icon" aria-hidden="true"><use href="#${
       type === "error" ? "i-alert" : "i-check"
@@ -1341,10 +1565,10 @@ async function runExport() {
       setBusy(t("export.buildingPdf"), t("export.writingDoc"), 96);
       await nextFrame();
       const pdf = buildPdf(images, { paper: state.paperSize });
-      triggerDownload(pdf, `${base}.pdf`);
+      const shared = await triggerDownload(pdf, `${base}.pdf`);
       hideBusy();
       closeModal(refs.exportModal);
-      toast(t("export.pdfReady", { count: pages.length }));
+      toast(shared ? t("export.shareReady") : t("export.pdfReady", { count: pages.length }));
     } else {
       const base = sanitizeName(refs.imageName.value);
       const type = state.imageFormat === "png" ? "image/png" : "image/jpeg";
@@ -1375,14 +1599,14 @@ async function runExport() {
 
       if (files.length === 1) {
         const blob = new Blob([files[0].bytes], { type });
-        triggerDownload(blob, files[0].name);
-        toast(t("export.imageDownloaded"));
+        const shared = await triggerDownload(blob, files[0].name);
+        toast(shared ? t("export.shareReady") : t("export.imageDownloaded"));
       } else {
         setBusy(t("export.exportingImages"), t("export.packingZip"), 96);
         await wait(80);
         const zip = createZip(files);
-        triggerDownload(zip, `${base}.zip`);
-        toast(t("export.zipReady", { count: files.length }));
+        const shared = await triggerDownload(zip, `${base}.zip`);
+        toast(shared ? t("export.shareReady") : t("export.zipReady", { count: files.length }));
       }
 
       hideBusy();
@@ -1398,7 +1622,12 @@ async function runExport() {
   }
 }
 
-function triggerDownload(blob, filename) {
+async function triggerDownload(blob, filename) {
+  if (window.paperglassNative?.isNative) {
+    await window.paperglassNative.shareBlob(blob, filename);
+    return true;
+  }
+
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -1408,6 +1637,7 @@ function triggerDownload(blob, filename) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
+  return false;
 }
 
 function downloadSinglePage(page) {
@@ -1419,11 +1649,11 @@ function downloadSinglePage(page) {
       const canvas = renderScan(page.bitmap, page, EXPORT_MAX);
       const blob = await canvasToBlob(canvas, "image/jpeg", 0.92);
       const index = state.pages.findIndex((item) => item.id === page.id);
-      triggerDownload(
+      const shared = await triggerDownload(
         blob,
         `${fileBaseName(page.name)}${state.pages.length > 1 ? `-page-${pad2(index + 1)}` : ""}.jpg`
       );
-      toast(t("export.imageDownloaded"));
+      toast(shared ? t("export.shareReady") : t("export.imageDownloaded"));
     } catch (error) {
       console.error(error);
       toast(t("export.failedPage"), { type: "error" });
@@ -1483,7 +1713,7 @@ function applyPreset(mode) {
   Object.assign(page, PRESETS[mode]);
   rememberLook(page);
   syncInspector(page);
-  renderPreview();
+  renderPreview({ smooth: true });
   updateActiveCard();
   scheduleSave();
 }
@@ -1494,7 +1724,7 @@ function resetAdjustments() {
   Object.assign(page, PRESETS[page.mode] || PRESETS.clean);
   rememberLook(page);
   syncInspector(page);
-  renderPreview();
+  renderPreview({ smooth: true });
   updateActiveCard();
   scheduleSave();
   toast(t("adjust.resetToast"));
@@ -1541,13 +1771,50 @@ async function applyLookToAll() {
 /* Modals                                                             */
 /* ------------------------------------------------------------------ */
 
+function getFocusables(element) {
+  return [
+    ...element.querySelectorAll(
+      'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ),
+  ].filter((el) => !el.hidden && el.offsetParent !== null);
+}
+
+function trapFocus(element, event) {
+  if (event.key !== "Tab") return;
+  const focusables = getFocusables(element);
+  if (focusables.length === 0) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+function onModalKeydown(event) {
+  if (event.key === "Escape" && state.activeModal) {
+    event.preventDefault();
+    closeModal(state.activeModal);
+  }
+}
+
 function openModal(element) {
+  if (state.activeModal && state.activeModal !== element) {
+    closeModal(state.activeModal);
+  }
   state.restoreFocus = document.activeElement;
+  state.activeModal = element;
   element.hidden = false;
+  document.body.classList.add("modal-open");
+  element.addEventListener("keydown", (event) => trapFocus(element, event));
+  document.addEventListener("keydown", onModalKeydown);
   requestAnimationFrame(() => {
-    const target = element.querySelector(
-      "input:not([type=hidden]):not([disabled]), select, .btn-primary, button:not([data-close])"
-    );
+    const focusables = getFocusables(element);
+    const target =
+      element.querySelector(".btn-primary") || focusables[0];
     if (target) target.focus();
   });
 }
@@ -1555,6 +1822,9 @@ function openModal(element) {
 function closeModal(element) {
   if (!element || element.hidden) return;
   element.hidden = true;
+  document.body.classList.remove("modal-open");
+  document.removeEventListener("keydown", onModalKeydown);
+  if (state.activeModal === element) state.activeModal = null;
   if (state.restoreFocus && typeof state.restoreFocus.focus === "function") {
     state.restoreFocus.focus();
   }
@@ -1611,6 +1881,28 @@ function clearAllPages() {
 /* ------------------------------------------------------------------ */
 
 async function openCamera() {
+  if (window.paperglassNative?.isNative) {
+    try {
+      const photo = await window.paperglassNative.takePhoto();
+      const file = new File([photo.blob], photo.name, {
+        type: photo.blob.type || "image/jpeg",
+      });
+      addFiles([file]);
+    } catch (error) {
+      if (/cancel/i.test(error?.message || "")) return;
+      console.warn("Paperglass: native camera unavailable", error);
+      toast(t("camera.unavailable"), { type: "error" });
+    }
+    return;
+  }
+
+  if (window.matchMedia("(pointer: coarse)").matches) {
+    // Let mobile browsers show their native camera UI instead of a square
+    // in-page video preview with device-specific orientation problems.
+    refs.cameraInput.click();
+    return;
+  }
+
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     refs.cameraInput.click();
     return;
@@ -1637,10 +1929,36 @@ async function openCamera() {
     refs.captureBtn.disabled = false;
   } catch (error) {
     console.warn("Paperglass: camera unavailable", error);
+    const key = cameraErrorKey(error);
     refs.cameraError.hidden = false;
-    refs.cameraError.textContent = t("camera.unavailable");
+    refs.cameraError.dataset.error = key;
+    refs.cameraError.textContent = t(`camera.${key}`);
     refs.captureBtn.disabled = true;
   }
+}
+
+function cameraErrorKey(error) {
+  const name = error?.name || "";
+  const message = error?.message || "";
+  if (name === "NotAllowedError" || name === "PermissionDeniedError" || /permission/i.test(message)) {
+    return "errorPermission";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError" || /no.*camera|not found/i.test(message)) {
+    return "errorNoCamera";
+  }
+  if (name === "NotReadableError" || name === "TrackStartError" || /could not start/i.test(message)) {
+    return /in use|busy|occupied/i.test(message) ? "errorInUse" : "errorHardware";
+  }
+  if (name === "OverconstrainedError" || /overconstrained|constraint/i.test(message)) {
+    return "errorHardware";
+  }
+  if (name === "SecurityError" || name === "InsecureContext" || !window.isSecureContext) {
+    return "errorInsecure";
+  }
+  if (name === "TypeError" || /secure context/i.test(message)) {
+    return "errorInsecure";
+  }
+  return "errorHardware";
 }
 
 function updateCameraOrientation() {
@@ -1652,8 +1970,8 @@ function updateCameraOrientation() {
   const sourcePortrait = video.videoHeight > video.videoWidth;
   // Android camera streams may stay in sensor (landscape) orientation while
   // the phone is held upright. Rotate only when the stream and screen disagree.
-  // Portrait streams need a counter-clockwise turn to match the phone camera view.
-  const rotation = portrait === sourcePortrait ? 0 : portrait ? -90 : 90;
+  // Android rear-camera buffers use sensor orientation; portrait turns clockwise.
+  const rotation = portrait === sourcePortrait ? 0 : portrait ? 90 : -90;
   const outputWidth = rotation ? video.videoHeight : video.videoWidth;
   const outputHeight = rotation ? video.videoWidth : video.videoHeight;
   const aspectRatio = outputWidth / outputHeight;
@@ -1829,6 +2147,9 @@ function startCornerDrag(event) {
   state.dragCorner = index;
   state.cornerBackup = page.corners.map((point) => ({ ...point }));
   handle.classList.add("is-dragging");
+  refs.cropLoupe.hidden = false;
+  requestAnimationFrame(() => refs.cropLoupe.classList.add("is-visible"));
+  updateCropLoupe(event.clientX, event.clientY);
   try {
     handle.setPointerCapture(event.pointerId);
   } catch (error) {
@@ -1846,6 +2167,49 @@ function moveCorner(event) {
   const y = clamp((event.clientY - rect.top) / rect.height, 0.002, 0.998);
   page.corners[state.dragCorner] = { x, y };
   updateCropOverlay();
+  updateCropLoupe(event.clientX, event.clientY);
+}
+
+function updateCropLoupe(clientX, clientY) {
+  const loupe = refs.cropLoupe;
+  const canvas = refs.loupeCanvas;
+  const source = refs.previewCanvas;
+  if (!loupe || !canvas || !source || !source.width) return;
+
+  const holderRect = refs.paperHolder.getBoundingClientRect();
+  const pixelX = clientX - holderRect.left;
+  const pixelY = clientY - holderRect.top;
+  const scaleX = source.width / holderRect.width;
+  const scaleY = source.height / holderRect.height;
+  const sx = clamp(pixelX * scaleX, 0, source.width);
+  const sy = clamp(pixelY * scaleY, 0, source.height);
+
+  // Position the loupe above/right of the finger so it isn't covered.
+  const offset = 24;
+  const rtl = document.documentElement.dir === "rtl";
+  const loupeX = rtl
+    ? pixelX - canvas.offsetWidth - offset
+    : pixelX + offset;
+  const loupeY = pixelY - canvas.offsetHeight / 2;
+  loupe.style.left = `${loupeX}px`;
+  loupe.style.top = `${loupeY}px`;
+
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const zoom = 2.5;
+  const sw = canvas.width / zoom;
+  const sh = canvas.height / zoom;
+  ctx.drawImage(
+    source,
+    clamp(sx - sw / 2, 0, source.width - sw),
+    clamp(sy - sh / 2, 0, source.height - sh),
+    sw,
+    sh,
+    0,
+    0,
+    canvas.width,
+    canvas.height
+  );
 }
 
 function endCornerDrag(event) {
@@ -1862,6 +2226,8 @@ function endCornerDrag(event) {
   }
   state.dragCorner = null;
   state.cornerBackup = null;
+  refs.cropLoupe.classList.remove("is-visible");
+  refs.cropLoupe.hidden = true;
   if (event) {
     try {
       event.target.releasePointerCapture?.(event.pointerId);
@@ -1872,6 +2238,40 @@ function endCornerDrag(event) {
   $$(".crop-handle", refs.cropHandles).forEach((handle) =>
     handle.classList.remove("is-dragging")
   );
+}
+
+function onCropHandleKey(event) {
+  if (!state.cropMode) return;
+  const index = Number(event.currentTarget.dataset.corner);
+  const page = activePage();
+  if (!page) return;
+
+  const step = event.shiftKey ? 0.012 : 0.003;
+  let { x, y } = page.corners[index];
+  let moved = false;
+
+  if (event.key === "ArrowUp") {
+    y -= step;
+    moved = true;
+  } else if (event.key === "ArrowDown") {
+    y += step;
+    moved = true;
+  } else if (event.key === "ArrowLeft") {
+    x -= step;
+    moved = true;
+  } else if (event.key === "ArrowRight") {
+    x += step;
+    moved = true;
+  }
+
+  if (!moved) return;
+  event.preventDefault();
+  page.corners[index] = {
+    x: clamp(x, 0.002, 0.998),
+    y: clamp(y, 0.002, 0.998),
+  };
+  updateCropOverlay();
+  scheduleSave();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1897,8 +2297,10 @@ function beginAdjustmentPreview() {
 }
 
 function endAdjustmentPreview() {
+  const wasPreviewing = refs.inspector?.classList.contains("is-previewing-adjustment");
   refs.inspector.classList.remove("is-previewing-adjustment");
   refs.inspectorScrim.classList.remove("is-previewing-adjustment");
+  if (wasPreviewing) schedulePreview();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1920,9 +2322,22 @@ function bindEvents() {
   });
   refs.themeToggle.addEventListener("click", toggleTheme);
   refs.langToggle.addEventListener("click", toggleLocale);
+  refs.mobileMoreBtn?.addEventListener("click", toggleMobileMoreMenu);
+  refs.mobileMoreLang?.addEventListener("click", () => {
+    closeMobileMoreMenu();
+    toggleLocale();
+  });
+  refs.mobileMoreTheme?.addEventListener("click", () => {
+    closeMobileMoreMenu();
+    toggleTheme();
+  });
+  refs.mobileMoreExport?.addEventListener("click", () => {
+    closeMobileMoreMenu();
+    openExportModal();
+  });
 
   // Import
-  refs.headerAdd.addEventListener("click", () => refs.fileInput.click());
+  refs.headerAdd?.addEventListener("click", triggerPrimaryAdd);
   refs.sidebarAdd.addEventListener("click", () => refs.fileInput.click());
   refs.choosePhotos.addEventListener("click", (event) => {
     event.stopPropagation();
@@ -1936,13 +2351,6 @@ function bindEvents() {
     if (event.target.closest("button")) return;
     refs.fileInput.click();
   });
-  refs.dropzone.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      refs.fileInput.click();
-    }
-  });
-
   refs.fileInput.addEventListener("change", () => {
     // Copy the FileList before clearing the input: resetting `value` empties
     // the live FileList, which previously made picker imports a no-op.
@@ -1992,7 +2400,8 @@ function bindEvents() {
 
   // The dedicated grab handle keeps drag gestures out of the scrollable page list.
   if (refs.sidebar && refs.sidebarDragHandle) {
-    let pointerStartY = 0;
+    let pointerStartX = 0;
+    let pointerStartTime = 0;
     let offsetStart = 0;
     let closedOffset = 0;
     let activePointer = null;
@@ -2009,7 +2418,15 @@ function bindEvents() {
       activePointer = null;
       refs.sidebar.classList.remove("is-dragging");
       refs.sidebar.style.removeProperty("--sidebar-offset");
-      if (offset > closedOffset * 0.45) {
+      const deltaX = event.clientX - pointerStartX;
+      const elapsed = Math.max(1, event.timeStamp - pointerStartTime);
+      const rtl = document.documentElement.dir === "rtl";
+      const closingFlick =
+        offsetStart === 0 &&
+        (rtl ? deltaX > 0 : deltaX < 0) &&
+        Math.abs(deltaX) > 18 &&
+        Math.abs(deltaX) / elapsed > 0.45;
+      if (!closingFlick && Math.abs(offset) < Math.abs(closedOffset) * 0.74) {
         openSidebar();
       } else {
         refs.sidebar.classList.remove("is-open");
@@ -2025,19 +2442,22 @@ function bindEvents() {
       if (window.innerWidth > 900 || !event.isPrimary) return;
       event.preventDefault();
       activePointer = event.pointerId;
-      pointerStartY = event.clientY;
+      pointerStartX = event.clientX;
+      pointerStartTime = event.timeStamp;
       movedHandle = false;
-      closedOffset = -window.innerHeight;
+      const rtl = document.documentElement.dir === "rtl";
+      closedOffset = refs.sidebar.getBoundingClientRect().width * (rtl ? 1 : -1);
       offsetStart = refs.sidebar.classList.contains("is-open") ? 0 : closedOffset;
       refs.sidebar.classList.add("is-dragging");
       refs.sidebarDragHandle.setPointerCapture(event.pointerId);
     });
     refs.sidebarDragHandle.addEventListener("pointermove", (event) => {
       if (event.pointerId !== activePointer) return;
-      if (Math.abs(pointerStartY - event.clientY) > 6) movedHandle = true;
-      const offset = Math.min(
-        0,
-        Math.max(closedOffset, offsetStart + event.clientY - pointerStartY)
+      const deltaX = event.clientX - pointerStartX;
+      if (Math.abs(deltaX) > 6) movedHandle = true;
+      const offset = Math.max(
+        Math.min(closedOffset, 0),
+        Math.min(Math.max(closedOffset, 0), offsetStart + deltaX)
       );
       refs.sidebar.style.setProperty("--sidebar-offset", `${offset}px`);
     });
@@ -2066,7 +2486,7 @@ function bindEvents() {
   refs.sidebarBackdrop?.addEventListener("click", closeSidebar);
   refs.mobileAdd?.addEventListener("click", () => {
     closeSidebar();
-    openCamera();
+    triggerPrimaryAdd();
   });
   refs.mobileSelect?.addEventListener("click", () => {
     enterSelectionMode();
@@ -2188,11 +2608,20 @@ function bindEvents() {
   refs.openInspector.addEventListener("click", openInspectorPanel);
   refs.closeInspector.addEventListener("click", closeInspectorPanel);
   refs.inspectorScrim.addEventListener("click", closeInspectorPanel);
+  refs.mobileCropBtn?.addEventListener("click", () => setCropMode(!state.cropMode));
+  refs.mobileFiltersBtn?.addEventListener("click", openInspectorPanel);
+  refs.mobilePagesBtn?.addEventListener("click", openSidebar);
+  refs.mobileExportBtn?.addEventListener("click", openExportModal);
 
-  // Crop handles
+  // Crop handles + compare
   $$(".crop-handle", refs.cropHandles).forEach((handle) => {
     handle.addEventListener("pointerdown", startCornerDrag);
+    handle.addEventListener("keydown", onCropHandleKey);
   });
+  refs.paperHolder.addEventListener("pointerdown", startCompare);
+  refs.paperHolder.addEventListener("pointerup", endCompare);
+  refs.paperHolder.addEventListener("pointerleave", endCompare);
+  refs.paperHolder.addEventListener("pointercancel", endCompare);
   window.addEventListener("pointermove", moveCorner);
   window.addEventListener("pointerup", endCornerDrag);
   window.addEventListener("pointercancel", endCornerDrag);
@@ -2219,14 +2648,8 @@ function bindEvents() {
     const page = activePage();
     if (page) movePage(page.id, 1);
   });
-  refs.deletePageBtn.addEventListener("click", () => {
-    const page = activePage();
-    if (page) deletePage(page.id);
-  });
-  refs.deleteCurrentBtn.addEventListener("click", () => {
-    const page = activePage();
-    if (page) deletePage(page.id);
-  });
+  refs.deletePageBtn.addEventListener("click", deleteActivePage);
+  refs.deleteCurrentBtn.addEventListener("click", deleteActivePage);
 
   const sliders = [
     [refs.brightness, "brightness", refs.brightnessOut],
@@ -2244,13 +2667,16 @@ function bindEvents() {
       page[property] = Number(input.value);
       output.textContent = input.value;
       updateRangeFill(input);
-      schedulePreview();
+      schedulePreview({ interactive: true });
       scheduleSave();
       scheduleRememberLook(page);
     });
     input.addEventListener("change", () => {
       const page = activePage();
-      if (page) rememberLook(page);
+      if (page) {
+        schedulePreview();
+        rememberLook(page);
+      }
     });
   });
 
@@ -2407,4 +2833,7 @@ window.Paperglass = {
   },
 };
 
-init();
+init().catch((error) => {
+  console.error("Paperglass: startup failed", error);
+  dismissLaunchScreen(document.querySelector("#launchScreen"));
+});

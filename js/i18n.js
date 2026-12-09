@@ -37,11 +37,14 @@ const EN = {
   "app.title": "Paperglass — Turn paper into clean scans",
   "app.description":
     "Photograph invoices, receipts and payment slips. Paperglass straightens the page, removes shadows and exports tidy images or a single PDF. Everything stays on your device.",
+  "launch.starting": "Paperglass is starting",
+  "launch.caption": "A clearer way to scan",
 
-  "lang.other": "العربية",
+  "lang.other": "AR",
   "lang.switchTo": "Switch to Arabic",
 
   "a11y.home": "Paperglass home",
+  "brand.mobileSubtitle": "Document scanner",
   "a11y.scannedPages": "Scanned pages",
   "a11y.addPhotos": "Add photos",
   "a11y.addPhotosShortcut": "Add photos (O)",
@@ -69,11 +72,13 @@ const EN = {
   "a11y.closeExport": "Close export dialog",
   "a11y.closeDialog": "Close dialog",
   "a11y.closeCamera": "Close camera",
+  "a11y.more": "More actions",
 
   "theme.toDark": "Switch to dark mode",
   "theme.toLight": "Switch to light mode",
   "theme.toDarkTitle": "Switch to dark mode (T)",
   "theme.toLightTitle": "Switch to light mode (T)",
+  "theme.toggle": "Theme",
 
   "topbar.ready": "Ready when you are",
 
@@ -103,20 +108,20 @@ const EN = {
   "save.saved": "Saved on this device",
   "save.error": "Not saved",
 
-  "hero.eyebrow": "Private by design · on-device",
-  "hero.title": "Clean paper.<br /><em>Crystal clear.</em>",
+  "hero.eyebrow": "Private scans · saved on this device",
+  "hero.title": "Turn paper into<br /><em>clear scans.</em>",
   "hero.sub":
-    "Photograph an invoice, receipt, or payment slip. Paperglass finds the page, squares it up, and wipes away shadows — ready to export as images or one tidy PDF.",
-  "drop.title": "Drop your photos here",
-  "drop.sub": "or click to browse · JPG, PNG, WebP",
+    "Invoices, receipts and forms become clean, share-ready scans. Everything is processed and saved on this device.",
+  "drop.title": "Add a document to get started",
+  "drop.sub": "Drop a file here or choose a JPG, PNG or WebP",
   "drop.choose": "Choose photos",
   "drop.camera": "Take photo",
-  "feature.edges": "Auto edge detection",
-  "feature.shadow": "Shadow cleanup",
-  "feature.pdf": "One tidy PDF",
-  "feature.private": "Nothing uploaded",
+  "feature.edges": "Find page edges",
+  "feature.shadow": "Clean up shadows",
+  "feature.pdf": "PDF or image export",
+  "feature.private": "Saved on this device",
   "privacy.note":
-    "Your photos never leave this browser. Work is autosaved on this device only.",
+    "Your documents stay on this device. Nothing is uploaded.",
   "dropOverlay.title": "Drop photos to scan",
   "dropOverlay.sub":
     "We’ll straighten and clean each page automatically.",
@@ -127,6 +132,7 @@ const EN = {
   "editor.tipEmpty": "Tip: drag the corners to fine-tune the crop.",
   "editor.tipCrop": "Drag each corner to the edge of the page. Auto-detect can help.",
   "editor.tipIdle": "Tip: use Adjust edges if a corner was cropped off.",
+  "editor.compareHint": "Hold preview to compare original",
   "crop.auto": "Auto-detect",
   "crop.reset": "Reset",
   "crop.done": "Done",
@@ -204,6 +210,7 @@ const EN = {
   "export.exportingImages": "Exporting images…",
   "export.packingZip": "Packing the ZIP",
   "export.imageDownloaded": "Image downloaded",
+  "export.shareReady": "Choose where to save or share your file",
   "export.zipReady": (v) => `ZIP ready · ${enImageWord(v.count)}`,
   "export.failed": "Export failed — try a smaller page or fewer photos",
   "export.preparingImage": "Preparing image…",
@@ -229,6 +236,16 @@ const EN = {
   "camera.sub": "Fill the frame with the page and keep the light even.",
   "camera.error":
     "Camera unavailable. You can still choose a photo from your device.",
+  "camera.errorPermission":
+    "Camera access was denied. Tap “Choose from gallery” below, or allow camera access in your browser settings.",
+  "camera.errorNoCamera":
+    "No camera was found on this device. You can still upload a photo.",
+  "camera.errorInUse":
+    "The camera is already in use. Close the other app and try again, or upload a photo.",
+  "camera.errorHardware":
+    "The camera could not be started. Try restarting your browser, or upload a photo.",
+  "camera.errorInsecure":
+    "The camera is not available on an insecure connection. Please use HTTPS, or upload a photo.",
   "camera.chooseFile": "Choose from gallery",
   "camera.capture": "Capture",
   "camera.unavailable":
@@ -237,17 +254,22 @@ const EN = {
 
   "busy.working": "Working on it…",
   "busy.detail": "This stays on your device.",
+  "status.online": "You're back online",
+  "status.offline": "You're offline. Your scans are still saved on this device.",
 };
 
 const AR = {
   "app.title": "Paperglass — حوّل الورق إلى مسوحات نظيفة",
   "app.description":
     "صوّر الفواتير والإيصالات وقسائم الدفع. يقوم Paperglass بتقويم الصفحة وإزالة الظلال وتصدير صور مرتبة أو ملف PDF واحد. كل شيء يبقى على جهازك.",
+  "launch.starting": "Paperglass قيد التشغيل",
+  "launch.caption": "طريقة أوضح لمسح المستندات",
 
-  "lang.other": "English",
+  "lang.other": "EN",
   "lang.switchTo": "التبديل إلى الإنجليزية",
 
   "a11y.home": "الصفحة الرئيسية لـ Paperglass",
+  "brand.mobileSubtitle": "نظام إدارة البيانات",
   "a11y.scannedPages": "الصفحات الممسوحة",
   "a11y.addPhotos": "إضافة صور",
   "a11y.addPhotosShortcut": "إضافة صور (O)",
@@ -275,11 +297,13 @@ const AR = {
   "a11y.closeExport": "إغلاق نافذة التصدير",
   "a11y.closeDialog": "إغلاق النافذة",
   "a11y.closeCamera": "إغلاق الكاميرا",
+  "a11y.more": "المزيد",
 
   "theme.toDark": "التبديل إلى الوضع الداكن",
   "theme.toLight": "التبديل إلى الوضع الفاتح",
   "theme.toDarkTitle": "التبديل إلى الوضع الداكن (T)",
   "theme.toLightTitle": "التبديل إلى الوضع الفاتح (T)",
+  "theme.toggle": "المظهر",
 
   "topbar.ready": "جاهز للبدء",
 
@@ -309,20 +333,20 @@ const AR = {
   "save.saved": "محفوظ على هذا الجهاز",
   "save.error": "لم يُحفظ",
 
-  "hero.eyebrow": "خاص بحكم التصميم · على الجهاز",
-  "hero.title": "ورق نظيف.<br /><em>بصفاء الزجاج.</em>",
+  "hero.eyebrow": "مسوحات خاصة · محفوظة على جهازك",
+  "hero.title": "حوّل الورق إلى<br /><em>مسوحات واضحة.</em>",
   "hero.sub":
-    "صوّر فاتورة أو إيصالًا أو قسيمة دفع. يعثر Paperglass على الصفحة ويقوّمها ويزيل الظلال — جاهزة للتصدير كصور أو ملف PDF واحد مرتب.",
-  "drop.title": "أفلت صورك هنا",
-  "drop.sub": "أو انقر للتصفح · JPG، PNG، WebP",
+    "حوّل الفواتير والإيصالات والنماذج إلى مسوحات واضحة جاهزة للمشاركة. تُعالج ملفاتك وتُحفظ على هذا الجهاز.",
+  "drop.title": "أضف مستندًا للبدء",
+  "drop.sub": "أفلت ملفًا هنا أو اختر JPG أو PNG أو WebP",
   "drop.choose": "اختر الصور",
   "drop.camera": "التقط صورة",
-  "feature.edges": "كشف تلقائي للحواف",
-  "feature.shadow": "إزالة الظلال",
-  "feature.pdf": "ملف PDF واحد مرتب",
-  "feature.private": "لا يُرفع أي شيء",
+  "feature.edges": "تحديد حواف الصفحة",
+  "feature.shadow": "تنظيف الظلال",
+  "feature.pdf": "تصدير PDF أو صورة",
+  "feature.private": "محفوظ على جهازك",
   "privacy.note":
-    "صورك لا تغادر هذا المتصفح أبدًا. يُحفظ عملك تلقائيًا على هذا الجهاز فقط.",
+    "تبقى مستنداتك على هذا الجهاز. لا يتم رفع أي شيء.",
   "dropOverlay.title": "أفلت الصور للمسح",
   "dropOverlay.sub": "سنقوّم وننظّف كل صفحة تلقائيًا.",
 
@@ -333,6 +357,7 @@ const AR = {
   "editor.tipCrop":
     "اسحب كل زاوية إلى حافة الصفحة. يمكن أن يساعد الكشف التلقائي.",
   "editor.tipIdle": "نصيحة: استخدم ضبط الحواف إذا قُصّت إحدى الزوايا.",
+  "editor.compareHint": "استمر بالضغط على المعاينة لمقارنة الأصل",
   "crop.auto": "كشف تلقائي",
   "crop.reset": "إعادة ضبط",
   "crop.done": "تم",
@@ -423,6 +448,7 @@ const AR = {
   "export.exportingImages": "جارٍ تصدير الصور…",
   "export.packingZip": "جارٍ تجهيز ملف ZIP",
   "export.imageDownloaded": "تم تنزيل الصورة",
+  "export.shareReady": "اختر مكان حفظ الملف أو مشاركته",
   "export.zipReady": (v) => `ملف ZIP جاهز · ${arImageWord(v.count)}`,
   "export.failed": "فشل التصدير — جرّب صفحة أصغر أو صورًا أقل",
   "export.preparingImage": "جارٍ تجهيز الصورة…",
@@ -447,6 +473,16 @@ const AR = {
   "camera.title": "التقط صورة",
   "camera.sub": "املأ الإطار بالصفحة وحافظ على إضاءة متساوية.",
   "camera.error": "الكاميرا غير متاحة. يمكنك مع ذلك اختيار صورة من جهازك.",
+  "camera.errorPermission":
+    "تم رفض الوصول إلى الكاميرا. اضغط “اختر من المعرض” أدناه، أو اسمح للمتصفح باستخدام الكاميرا من الإعدادات.",
+  "camera.errorNoCamera":
+    "لم يُعثر على كاميرا في هذا الجهاز. يمكنك مع ذلك رفع صورة.",
+  "camera.errorInUse":
+    "الكاميرا قيد الاستخدام من تطبيق آخر. أغلقه ثم أعد المحاولة، أو ارفع صورة.",
+  "camera.errorHardware":
+    "تعذّر تشغيل الكاميرا. جرّب إعادة تشغيل المتصفح، أو ارفع صورة.",
+  "camera.errorInsecure":
+    "الكاميرا غير متاحة على اتصال غير آمن. استخدم HTTPS، أو ارفع صورة.",
   "camera.chooseFile": "اختر من المعرض",
   "camera.capture": "التقاط",
   "camera.unavailable":
@@ -455,6 +491,8 @@ const AR = {
 
   "busy.working": "جارٍ العمل…",
   "busy.detail": "كل شيء يبقى على جهازك.",
+  "status.online": "عاد الاتصال بالإنترنت",
+  "status.offline": "أنت غير متصل. تبقى مسوحاتك محفوظة على هذا الجهاز.",
 };
 
 const DICT = { en: EN, ar: AR };

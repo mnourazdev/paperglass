@@ -6,7 +6,7 @@
  * scripts and styles use stale-while-revalidate.
  */
 
-const CACHE_VERSION = "paperglass-v6";
+const CACHE_VERSION = "paperglass-v12";
 const SHELL = [
   "./",
   "./index.html",
@@ -21,7 +21,9 @@ const SHELL = [
   "./icons/icon.svg",
   "./icons/app-icon.svg",
   "./icons/logo-en.svg",
+  "./icons/logo-en-dark.svg",
   "./icons/logo-ar.svg",
+  "./icons/logo-ar-dark.svg",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/maskable-192.png",

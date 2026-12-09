@@ -39,6 +39,14 @@
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
+  <div class="launch-screen" id="launchScreen" role="status" data-i18n-aria="launch.starting">
+    <div class="launch-brand">
+      <span class="launch-icon-wrap"><img class="launch-icon" src="icons/app-icon.svg" alt="" /></span>
+      <span class="launch-wordmark">paper<span>glass</span></span>
+      <span class="launch-caption" data-i18n="launch.caption">A clearer way to scan</span>
+      <span class="launch-progress" aria-hidden="true"><i></i></span>
+    </div>
+  </div>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
     <defs>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4"/><path d="m7.4 8.6 4.6-4.6 4.6 4.6"/><path d="M4.5 14v4A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5v-4"/></symbol>
@@ -76,13 +84,19 @@
 
   <div class="app" id="app">
     <header class="topbar">
-      <div class="topbar-brand">
+      <div class="topbar-start">
         <button class="icon-btn sidebar-toggle" id="sidebarToggle" type="button" data-i18n-aria="sidebar.toggle" data-i18n-title="sidebar.toggle" aria-controls="sidebar" aria-expanded="false" hidden>
           <svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
+      </div>
+
+      <div class="topbar-brand">
         <a class="brand" id="brandHome" href="./" data-i18n-aria="a11y.home">
-          <img class="brand-logo brand-logo-en" src="icons/logo-en.svg" alt="" />
-          <img class="brand-logo brand-logo-ar" src="icons/logo-ar.svg" alt="" />
+          <img class="brand-logo brand-logo-en brand-logo-light" src="icons/logo-en.svg" alt="" />
+          <img class="brand-logo brand-logo-en brand-logo-dark" src="icons/logo-en-dark.svg" alt="" />
+          <img class="brand-logo brand-logo-ar brand-logo-light" src="icons/logo-ar.svg" alt="" />
+          <img class="brand-logo brand-logo-ar brand-logo-dark" src="icons/logo-ar-dark.svg" alt="" />
+          <span class="mobile-brand-subtitle" data-i18n="brand.mobileSubtitle">Document scanner</span>
         </a>
       </div>
 
@@ -100,16 +114,28 @@
           <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
           <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
         </button>
-        <button class="btn btn-ghost hide-mobile" id="headerAdd" type="button">
-          <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
-          <span data-i18n="actions.addPhotos">Add photos</span>
-        </button>
         <button class="btn btn-primary" id="exportBtn" type="button" data-i18n-aria="actions.export" disabled>
           <span data-i18n="actions.export">Export</span>
-          <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+          <svg class="icon desktop-export-icon" aria-hidden="true"><use href="#i-arrow-right"/></svg>
+          <svg class="icon mobile-export-icon" aria-hidden="true"><use href="#i-download"/></svg>
+        </button>
+        <button class="icon-btn mobile-more" id="mobileMoreBtn" type="button" data-i18n-aria="a11y.more" aria-haspopup="true" aria-expanded="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-more"/></svg>
         </button>
       </div>
     </header>
+
+    <nav class="mobile-more-menu" id="mobileMoreMenu" hidden data-i18n-aria="a11y.more">
+      <button class="mobile-more-item" id="mobileMoreLang" type="button">
+        <svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>
+        <span id="mobileMoreLangLabel">العربية</span>
+      </button>
+      <button class="mobile-more-item" id="mobileMoreTheme" type="button">
+        <svg class="icon icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+        <svg class="icon icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+        <span data-i18n="theme.toggle">Theme</span>
+      </button>
+      </nav>
 
     <main class="workspace" id="workspace">
       <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
@@ -177,7 +203,7 @@
             <p class="hero-sub" data-i18n="hero.sub">Photograph an invoice, receipt, or payment slip. Paperglass finds the page, squares it up, and wipes away shadows — ready to export as images or one tidy PDF.</p>
           </div>
 
-          <div class="dropzone" id="dropzone" role="button" tabindex="0" data-i18n-aria="a11y.upload">
+          <div class="dropzone" id="dropzone">
             <div class="drop-graphic" aria-hidden="true">
               <span class="mini-sheet sheet-back"></span>
               <span class="mini-sheet sheet-mid"></span>
@@ -250,6 +276,7 @@
             <div class="canvas-slot" id="canvasSlot">
               <div class="paper-holder" id="paperHolder">
                 <canvas id="previewCanvas" data-i18n-aria="a11y.preview"></canvas>
+                <canvas id="previewTransitionCanvas" class="preview-transition-canvas" aria-hidden="true" hidden></canvas>
                 <svg class="crop-svg" id="cropSvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
                   <path id="cropDim" fill="rgba(8, 14, 12, 0.52)" fill-rule="evenodd" d="" />
                   <polygon id="cropPoly" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="7 5" vector-effect="non-scaling-stroke" />
@@ -260,6 +287,9 @@
                   <button class="crop-handle" data-corner="2" type="button" data-i18n-aria="a11y.cornerBR"></button>
                   <button class="crop-handle" data-corner="3" type="button" data-i18n-aria="a11y.cornerBL"></button>
                 </div>
+                <div class="crop-loupe" id="cropLoupe" hidden>
+                  <canvas id="loupeCanvas" width="140" height="140"></canvas>
+                </div>
                 <div class="render-veil" id="renderVeil" hidden>
                   <span class="spinner"></span>
                 </div>
@@ -269,6 +299,7 @@
 
           <div class="editor-foot">
             <span class="stage-hint" id="stageHint" data-i18n="editor.tipEmpty">Tip: drag the corners to fine-tune the crop.</span>
+            <span class="compare-hint" data-i18n="editor.compareHint">Hold preview to compare original</span>
             <button class="text-btn text-danger only-mobile" id="deleteCurrentBtn" type="button">
               <svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>
               <span data-i18n="page.delete">Delete page</span>
@@ -287,6 +318,25 @@
                 <span data-i18n="crop.done">Done</span>
               </button>
             </div>
+          </div>
+
+          <div class="mobile-editor-bar" id="mobileEditorBar">
+            <button class="tool-btn" id="mobileCropBtn" type="button" data-i18n-aria="editor.adjustEdges">
+              <svg class="icon" aria-hidden="true"><use href="#i-crop"/></svg>
+              <span data-i18n="editor.adjustEdges">Crop</span>
+            </button>
+            <button class="tool-btn" id="mobileFiltersBtn" type="button" data-i18n-aria="a11y.enhancePanel">
+              <svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>
+              <span data-i18n="inspector.title">Enhance</span>
+            </button>
+            <button class="tool-btn" id="mobilePagesBtn" type="button" data-i18n-aria="a11y.scannedPages">
+              <svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>
+              <span data-i18n="pages.title">Pages</span>
+            </button>
+            <button class="btn btn-primary" id="mobileExportBtn" type="button" data-i18n-aria="actions.export">
+              <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+              <span data-i18n="actions.export">Export</span>
+            </button>
           </div>
         </div>
       </section>
